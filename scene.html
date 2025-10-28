@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lost in the Fog — Сцена 1 (блокинг)</title>
+    <script src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe-master.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/donmccurdy/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+    <script src="reset-on-collision.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0B0B0D; overflow: hidden; }
+    </style>
+</head>
+<body>
+    <a-scene
+        renderer="colorManagement: true; physicallyCorrectLights: true; antialias: true; shadowMapType: pcfsoft"
+        shadow="type: pcfsoft"
+        fog="type: exponential; color: #0f1714; density: 0.12"
+        vr-mode-ui="enabled: true"
+        keyboard-suppress>
+
+        <a-assets>
+            <a-asset-item id="runeTree" src="Objects/main_tree.glb"></a-asset-item>
+            <a-asset-item id="flashlightModel" src="objects/flashlight.glb"></a-asset-item>
+            <audio id="bgm" src="sounds/Taos Hum.mp3" preload="auto" crossorigin="anonymous"></audio>
+        </a-assets>
+
+        <!-- Небо (глубокая ночь) -->
+        <a-sky color="#1B263B"></a-sky>
+        <!-- Луна: не подвержена туману + мягкий ореол -->
+        <a-entity id="moon" position="-60 90 -140">
+            <a-sphere radius="8" color="#dfe8ff" emissive="#dfe8ff" emissive-intensity="0.85" material="shader: flat; transparent: true; opacity: 0.95; fog: false"></a-sphere>
+            <a-sphere radius="12" color="#dfe8ff" material="shader: flat; transparent: true; opacity: 0.08; fog: false"></a-sphere>
+            <a-entity id="moon-light" light="type: directional; color: #aebcff; intensity: 0.20; castShadow: true; shadowCameraTop: 130; shadowCameraBottom: -130; shadowCameraLeft: -130; shadowCameraRight: 130; shadowCameraFar: 400; shadowMapWidth: 2048; shadowMapHeight: 2048; shadowBias: -0.0003; target: #shadow-target" position="-60 90 -140"></a-entity>
+        </a-entity>
+        <a-entity id="shadow-target" position="0 0 -30"></a-entity>
+
+        <!-- Свет: почти тьма; фонарь игрока — основной источник -->
+        <a-entity id="ambient-light" light="type: ambient; color: #2A3F2D; intensity: 0.10"></a-entity>
+
+        <!-- Фоновая музыка -->
+        <a-entity id="bgm-sound" sound="src: #bgm; autoplay: true; loop: true; volume: 0.15; positional: false" bgm-launch></a-entity>
+
+        <!-- Земля: большая область для перемещения -->
+        <a-plane position="0 0 0" rotation="-90 0 0" width="200" height="200" color="#0B0B0D" shadow="receive: true"></a-plane>
+
+        <!-- Простой ориентир-дорожка -->
+        <a-plane position="0 0.01 -10" rotation="-90 0 0" width="10" height="80" color="#1B263B" opacity="0.6"></a-plane>
+
+        
+
+        <!-- Невидимый триггер у крыльца: гасит окна один раз при подходе -->
+        <a-entity id="porch-trigger" position="0 1 -20" proximity-once="radius: 5; targetLeft: #window-left; targetRight: #window-right"></a-entity>
+
+        <!-- Крупная хижина (примитивы, минимальная детализация) -->
+        <a-box position="0 4 -30" width="14" height="8" depth="10" color="#6B7280" shadow="cast: true; receive: true" class="collision"></a-box>
+        <!-- Крыша: конус, поднят выше, чтобы не пересекаться со стенами -->
+        <a-cone position="0 11 -30" radius-bottom="8" radius-top="0.2" height="5.5" color="#1C2A1F" shadow="cast: true"></a-cone>
+		<!-- Дверь и окна на фасаде (передняя грань к игроку, вынесены вперёд) -->
+		<a-box position="0 2 -24.95" width="2.4" height="3.8" depth="0.3" color="#0B0B0D" shadow="cast: true"></a-box>
+		<a-sphere position="1.0 2 -24.75" radius="0.09" color="#6B7280"></a-sphere>
+		<a-box id="window-left" position="-4.8 4 -24.97" width="2.2" height="1.6" depth="0.06"
+			material="color: #1B263B; emissive: #B9A13A; emissiveIntensity: 1.4"
+			animation__douseInt="property: material.emissiveIntensity; from: 1.4; to: 0.6; dur: 700; easing: easeInOutSine; startEvents: douse; autoplay: false"
+			animation__douseCol="property: material.emissive; from: #B9A13A; to: #1B263B; dur: 900; easing: easeInOutSine; startEvents: douse; autoplay: false"></a-box>
+		<a-box id="window-right" position="4.8 4 -24.97" width="2.2" height="1.6" depth="0.06"
+			material="color: #1B263B; emissive: #B9A13A; emissiveIntensity: 1.4"
+			animation__douseInt="property: material.emissiveIntensity; from: 1.4; to: 0.6; dur: 700; easing: easeInOutSine; startEvents: douse; autoplay: false"
+			animation__douseCol="property: material.emissive; from: #B9A13A; to: #1B263B; dur: 900; easing: easeInOutSine; startEvents: douse; autoplay: false"></a-box>
+		<!-- Примитивный фонарь у двери: крепёж + светящийся шар + источник света (передняя грань) -->
+		<a-entity id="door-lamp" position="1.2 4.4 -24.9" flicker-light="min: 0.5; max: 2.4; speed: 2.0" animation__swing="property: rotation; dir: alternate; dur: 2400; easing: easeInOutSine; from: 0 0 -8; to: 0 0 8; loop: true">
+			<!-- Кронштейн (брусок вдоль Z) -->
+			<a-box position="0 0 0.11" width="0.06" height="0.06" depth="0.22" color="#1a1a1a"></a-box>
+			<!-- Корпус лампы -->
+			<a-cone position="0 -0.12 0.28" radius-bottom="0.14" radius-top="0.05" height="0.22" color="#202020" shadow="cast: true"></a-cone>
+			<!-- Стекло -->
+			<a-cylinder position="0 -0.24 0.28" radius="0.11" height="0.18" material="color: #B9A13A; transparent: true; opacity: 0.18"></a-cylinder>
+			<!-- Лампочка -->
+			<a-sphere class="lamp-bulb" position="0 -0.24 0.28" radius="0.07" color="#B9A13A" emissive="#B9A13A" emissive-intensity="0.8"></a-sphere>
+            <!-- Источник света -->
+			<a-entity class="lamp-light" position="0 -0.24 0.28"
+                      light="type: point; color: #B9A13A; intensity: 1.5; distance: 10; decay: 2; castShadow: true"
+                      animation__jitter="property: light.intensity; dir: alternate; from: 0.8; to: 2.2; dur: 900; easing: easeInOutSine; loop: true"></a-entity>
+		</a-entity>
+
+		<!-- Пень с фонариком (подбор) справа от двери, перед домом -->
+        <a-entity id="stump" position="8 0 -23">
+            <a-cylinder class="collision" position="0 0.3 0" radius="0.45" height="0.6" color="#3a2a1a" shadow="cast: true; receive: true"></a-cylinder>
+            <a-entity id="flashlight-ground" position="0 0.72 0" rotation="0 0 90" flashlight-pickup="attach: #cam; radius: 3.5">
+                <a-entity gltf-model="#flashlightModel" scale="3 3 3"></a-entity>
+            </a-entity>
+		</a-entity>
+
+
+        <!-- Деревья вручную удалены — весь лес генерируется автоматически ниже -->
+        <!-- Древнее дерево с рунами (glb с анимируемыми эмиссивными символами) -->
+        <a-entity id="ancient-tree" gltf-model="#runeTree" position="-20 0 -27" rotation="0 15 0" scale="1 1 1" rune-glow ground-align="offset: 0.05"></a-entity>
+
+		<!-- Равномерное окружение деревьев/кустов/камней добавляется ниже скриптом -->
+		<a-entity id="world-decor" scatter-forest="area: 180; trees: 560; bushes: 400; rocks: 220; excludeRadius: 18; walkwayX: 5; walkwayZStart: -50; walkwayZEnd: 30; minTreeSpacing: 7; minBushSpacing: 2.4; minRockSpacing: 2.0"></a-entity>
+
+
+
+
+        <!-- Игрок/камера: простое управление взглядом и WASD -->
+        <a-entity id="player" position="0 1.6 28" crouch="stand: 1.6; crouch: 0.6; speed: 10; accelStand: 30; accelCrouch: 15">
+            <a-camera id="cam" look-controls="pointerLockEnabled: true" wasd-controls="acceleration: 30" reset-on-collision="with: .collision; colliderSize: 0.6; smoothRecovery: true; pushBackDistance: 0.02">
+                <a-cursor color="#ffffff" opacity="0.6"></a-cursor>
+            </a-camera>
+        </a-entity>
+
+    </a-scene>
+
+	<script>
+		(function() {
+			if (typeof AFRAME === 'undefined') { return; }
+
+			AFRAME.registerComponent('scatter-forest', {
+				schema: {
+					area: { type: 'number', default: 180 },
+					trees: { type: 'int', default: 560 },
+					bushes: { type: 'int', default: 400 },
+					rocks: { type: 'int', default: 220 },
+					excludeRadius: { type: 'number', default: 18 },
+					walkwayX: { type: 'number', default: 5 },
+					walkwayZStart: { type: 'number', default: -50 },
+					walkwayZEnd: { type: 'number', default: 30 },
+					minTreeSpacing: { type: 'number', default: 7 },
+					minBushSpacing: { type: 'number', default: 2.4 },
+					minRockSpacing: { type: 'number', default: 2.0 }
+				},
+				init: function () {
+					const sceneEl = this.el.sceneEl;
+					const config = this.data;
+					const half = config.area / 2;
+					const houseCenter = { x: 0, z: -30 };
+
+					function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+					function isExcluded(x, z) {
+						const dx = x - houseCenter.x;
+						const dz = z - houseCenter.z;
+						const dist = Math.sqrt(dx * dx + dz * dz);
+						if (dist < config.excludeRadius) return true;
+						if (x > -config.walkwayX && x < config.walkwayX && z > config.walkwayZStart && z < config.walkwayZEnd) return true;
+						return false;
+					}
+
+                    function createTree(positionX, positionZ) {
+						const trunkHeight = randomInRange(11, 19);
+						const group = document.createElement('a-entity');
+						group.setAttribute('position', `${positionX} 0 ${positionZ}`);
+						group.setAttribute('rotation', `0 ${Math.floor(randomInRange(0, 360))} 0`);
+                        // коллизия будет на стволе, не на группе
+						const ampTrunk = randomInRange(2, 4);
+						const speedTrunk = randomInRange(0.28, 0.42);
+						group.setAttribute('tree-sway', `amp: ${ampTrunk}; speed: ${speedTrunk}`);
+
+                        const trunk = document.createElement('a-cylinder');
+						trunk.setAttribute('position', `0 ${trunkHeight / 2} 0`);
+						trunk.setAttribute('radius', randomInRange(0.30, 0.6));
+						trunk.setAttribute('height', trunkHeight);
+						trunk.setAttribute('color', '#2d2622');
+                        trunk.setAttribute('shadow', 'cast: true');
+                        trunk.setAttribute('class', 'collision');
+
+						const crown = document.createElement('a-sphere');
+						const crownRadius = randomInRange(2.2, 4.0);
+						crown.setAttribute('position', `0 ${trunkHeight + crownRadius * 0.9} 0`);
+						crown.setAttribute('radius', crownRadius);
+						crown.setAttribute('scale', `${randomInRange(1.0, 1.2)} ${randomInRange(0.8, 1.0)} ${randomInRange(1.0, 1.2)}`);
+						crown.setAttribute('color', '#1C2A1F');
+						crown.setAttribute('shadow', 'cast: true');
+					const ampCrown = randomInRange(3, 6);
+					const speedCrown = randomInRange(0.35, 0.5);
+						crown.setAttribute('crown-sway', `amp: ${ampCrown}; speed: ${speedCrown}`);
+
+						group.appendChild(trunk);
+						group.appendChild(crown);
+						sceneEl.appendChild(group);
+					}
+
+					function createBushCluster(positionX, positionZ) {
+						const cluster = document.createElement('a-entity');
+						cluster.setAttribute('position', `${positionX} 0 ${positionZ}`);
+						// Несколько перекрывающихся сфер для визуально отличного куста
+						const blobCount = Math.floor(randomInRange(2, 5));
+						for (let i = 0; i < blobCount; i++) {
+							const blob = document.createElement('a-sphere');
+							const r = randomInRange(0.5, 1.2);
+							const ox = randomInRange(-0.6, 0.6);
+							const oz = randomInRange(-0.6, 0.6);
+							blob.setAttribute('position', `${ox} ${r * 0.7} ${oz}`);
+							blob.setAttribute('radius', r);
+							blob.setAttribute('scale', `${randomInRange(1.0, 1.4)} ${randomInRange(0.6, 0.9)} ${randomInRange(1.0, 1.4)}`);
+							blob.setAttribute('color', '#1A2A1A');
+							blob.setAttribute('shadow', 'cast: true');
+							cluster.appendChild(blob);
+						}
+						sceneEl.appendChild(cluster);
+					}
+
+					function createRock(positionX, positionZ) {
+						const rock = document.createElement('a-sphere');
+						const r = randomInRange(0.35, 1.2);
+						rock.setAttribute('position', `${positionX} ${r * 0.5} ${positionZ}`);
+						rock.setAttribute('radius', r);
+						// Сплюснутые формы, чтобы отличались от кустов
+						rock.setAttribute('scale', `${randomInRange(1.2, 1.8)} ${randomInRange(0.5, 0.8)} ${randomInRange(1.0, 1.6)}`);
+						rock.setAttribute('color', '#6B7280');
+						rock.setAttribute('shadow', 'cast: true');
+						sceneEl.appendChild(rock);
+					}
+
+					const placedPositions = { trees: [], bushes: [], rocks: [] };
+
+					function isFarEnough(list, x, z, minDist) {
+						for (let i = 0; i < list.length; i++) {
+							const dx = list[i].x - x;
+							const dz = list[i].z - z;
+							if (dx * dx + dz * dz < minDist * minDist) return false;
+						}
+						return true;
+					}
+
+					function tryPlace(kind, count, creator, minSpacing) {
+						let placed = 0, guard = 0, cap = count * 20;
+						while (placed < count && guard < cap) {
+							guard++;
+							const x = randomInRange(-half, half);
+							const z = randomInRange(-half, half);
+							if (isExcluded(x, z)) continue;
+							if (!isFarEnough(placedPositions[kind], x, z, minSpacing)) continue;
+							creator(x, z);
+							placedPositions[kind].push({ x, z });
+							placed++;
+						}
+					}
+
+					tryPlace('trees', config.trees, createTree, config.minTreeSpacing);
+					tryPlace('bushes', config.bushes, createBushCluster, config.minBushSpacing);
+					tryPlace('rocks', config.rocks, createRock, config.minRockSpacing);
+				}
+			});
+
+			// Мерцание света (фонарь)
+			AFRAME.registerComponent('flicker-light', {
+				schema: { min: {type: 'number', default: 0.8}, max: {type: 'number', default: 1.8}, speed: {type: 'number', default: 1.0} },
+				init: function () {
+					this.t = Math.random() * Math.PI * 2;
+					this.lightEl = this.el.querySelector('.lamp-light');
+					this.bulbEl = this.el.querySelector('.lamp-bulb');
+				},
+				tick: function (time, dt) {
+					if (!this.lightEl) return;
+					this.t += (dt / 1000) * this.data.speed;
+					const noise = (Math.sin(this.t * 2.3) + Math.sin(this.t * 1.7 + 1.3) + Math.sin(this.t * 3.1 + 2.1)) / 3;
+					const k = (noise + 1) / 2; // 0..1
+					const intensity = this.data.min + k * (this.data.max - this.data.min);
+					this.lightEl.setAttribute('light', 'intensity', intensity);
+					if (this.bulbEl) {
+						const bulb = 0.5 + k * 1.2;
+						this.bulbEl.setAttribute('emissive-intensity', bulb);
+					}
+				}
+			});
+
+            // (удалено) follow-player-fog — не используется
+
+			AFRAME.registerComponent('proximity-once', {
+				schema: { radius: {type: 'number', default: 3.0}, targetLeft: {type: 'selector'}, targetRight: {type: 'selector'} },
+				init: function () { this.done = false; },
+				tick: function () {
+					if (this.done) return;
+					const cam = document.getElementById('cam');
+					if (!cam) return;
+					const a = this.el.object3D.getWorldPosition(new THREE.Vector3());
+					const p = cam.object3D.getWorldPosition(new THREE.Vector3());
+					const dx = a.x - p.x, dz = a.z - p.z; const dist2 = dx*dx + dz*dz;
+					if (dist2 <= this.data.radius * this.data.radius) {
+						this.done = true;
+						if (this.data.targetLeft) this.data.targetLeft.emit('douse');
+						if (this.data.targetRight) this.data.targetRight.emit('douse');
+					}
+				}
+			});
+
+
+
+			// Лёгкое покачивание крон деревьев (рандомная фаза)
+			AFRAME.registerComponent('crown-sway', {
+				schema: { amp: {type: 'number', default: 5}, speed: {type: 'number', default: 0.45} },
+				init: function () {
+					const amp = this.data.amp;
+					const dur = Math.floor(3500 + Math.random() * 2500);
+					const delay = Math.floor(Math.random() * 1200);
+					this.el.setAttribute('animation__sway', `property: rotation; from: -${amp} 0 ${amp}; to: ${amp} 0 -${amp}; dir: alternate; dur: ${dur}; loop: true; easing: easeInOutSine; delay: ${delay}`);
+				}
+			});
+
+			// Лёгкое покачивание стволов (едва заметное)
+			AFRAME.registerComponent('tree-sway', {
+				schema: { amp: {type: 'number', default: 3}, speed: {type: 'number', default: 0.33} },
+				init: function () {
+					const amp = this.data.amp;
+					const dur = Math.floor(4200 + Math.random() * 2600);
+					const delay = Math.floor(Math.random() * 1200);
+					// Наклоняем ствол по Z, чуть-чуть крутим по Y
+					this.el.setAttribute('animation__sway', `property: rotation; from: 0 ${-amp*0.25} ${-amp}; to: 0 ${amp*0.25} ${amp}; dir: alternate; dur: ${dur}; loop: true; easing: easeInOutSine; delay: ${delay}`);
+				}
+			});
+
+            // Подбор фонарика и управление (E/F)
+			AFRAME.registerComponent('player-flashlight', {
+				init: function () {
+					this.isOn = false;
+					this.lightEl = this.el.querySelector('.flashlight-light');
+                    this.onKey = (e) => {
+                        if (e.key === 'f' || e.key === 'F') {
+                            this.isOn = !this.isOn;
+                            if (this.lightEl) {
+                                this.lightEl.setAttribute('light', 'intensity', this.isOn ? 100 : 0.0);
+                                this.lightEl.setAttribute('visible', this.isOn ? true : false);
+                            }
+                            window.FLASHLIGHT_ON = this.isOn;
+                            // динамика видимости: при включённом фонаре чуть уменьшаем туман и поднимаем ambient
+                            const scene = document.querySelector('a-scene');
+                            const amb = document.getElementById('ambient-light');
+                            const moon = document.getElementById('moon-light');
+                            if (scene) {
+                                const fog = scene.getAttribute('fog') || {}; const cur = fog.density || 0.12;
+                                const to = this.isOn ? 0.15 : 0.22; // при включении фонаря туман остаётся ощутимым
+                                scene.setAttribute('animation__fog_toggle', `property: fog.density; from: ${cur}; to: ${to}; dur: 6000; easing: easeInOutSine`);
+                            }
+                            if (amb) {
+                                const l = amb.getAttribute('light') || {}; const curI = l.intensity || 0.10;
+                                const toI = this.isOn ? 0.03 : 0.02; // максимальная видимость ниже
+                                amb.setAttribute('animation__amb_toggle', `property: light.intensity; from: ${curI}; to: ${toI}; dur: 6000; easing: easeInOutSine`);
+                            }
+                            if (moon) {
+                                const lm = moon.getAttribute('light') || {}; const curM = lm.intensity || 0.20;
+                                const toM = this.isOn ? 0.08 : 0.06;
+                                moon.setAttribute('animation__moon_toggle', `property: light.intensity; from: ${curM}; to: ${toM}; dur: 6000; easing: easeInOutSine`);
+                            }
+                        }
+                    };
+					window.addEventListener('keydown', this.onKey);
+				},
+				remove: function () { window.removeEventListener('keydown', this.onKey); }
+			});
+
+			AFRAME.registerComponent('flashlight-pickup', {
+				schema: { attach: {type: 'selector'}, radius: {type: 'number', default: 2.0} },
+				init: function () {
+                    // если есть модель — используем
+                    if (document.querySelector('#flashlightModel')) {
+                        this.el.setAttribute('gltf-model', '#flashlightModel');
+                    }
+					this.onKey = this.onKey.bind(this);
+                    window.addEventListener('keydown', this.onKey);
+				},
+                tryPickup: function () {
+					const cam = this.data.attach || document.getElementById('cam');
+					if (!cam) return;
+					const a = this.el.object3D.getWorldPosition(new THREE.Vector3());
+					const p = cam.object3D.getWorldPosition(new THREE.Vector3());
+					const dx = a.x - p.x, dz = a.z - p.z; const dist2 = dx*dx + dz*dz;
+					if (dist2 > this.data.radius * this.data.radius) return; // далеко
+					// создать фонарик у камеры
+					const held = document.createElement('a-entity');
+					held.setAttribute('id', 'held-flashlight');
+					held.setAttribute('position', '0 -0.06 -0.35');
+					held.setAttribute('rotation', '0 0 0');
+					held.setAttribute('player-flashlight', '');
+					// геометрия
+                    // не добавляем видимую модель в руки — только луч
+					// свет
+                    const light = document.createElement('a-entity');
+                    light.setAttribute('class', 'flashlight-light');
+                    light.setAttribute('position', '0 0 -0.12');
+                    light.setAttribute('visible', 'false');
+                    light.setAttribute('light', 'type: spot; color: #B9A13A; intensity: 0; distance: 160; decay: 0.85; angle: 30; penumbra: 0.3; castShadow: true');
+					held.appendChild(light);
+                    // мягкое рассеянное свечение у рук
+                    const fill = document.createElement('a-entity');
+                    fill.setAttribute('class', 'flashlight-fill');
+                    fill.setAttribute('position', '0 -0.02 -0.1');
+                    fill.setAttribute('visible', 'false');
+                    fill.setAttribute('light', 'type: point; color: #B9A13A; intensity: 0; distance: 4; decay: 2');
+                    held.appendChild(fill);
+					cam.appendChild(held);
+                    // Постепенно сгущаем тьму
+                    const scene = document.querySelector('a-scene');
+                    if (scene) {
+                        const fog = scene.getAttribute('fog') || {}; const fromD = fog.density || 0.12;
+                        scene.setAttribute('animation__fog', `property: fog.density; from: ${fromD}; to: 0.22; dur: 8000; easing: easeInOutSine`);
+                    }
+                    const amb = document.getElementById('ambient-light');
+                    if (amb) {
+                        const l = amb.getAttribute('light') || {}; const fromI = l.intensity || 0.10;
+                        amb.setAttribute('animation__dim', `property: light.intensity; from: ${fromI}; to: 0.02; dur: 8000; easing: easeInOutSine`);
+                    }
+                    const moon = document.getElementById('moon-light');
+                    if (moon) {
+                        const lm = moon.getAttribute('light') || {}; const fromM = lm.intensity || 0.20;
+                        moon.setAttribute('animation__moon', `property: light.intensity; from: ${fromM}; to: 0.06; dur: 8000; easing: easeInOutSine`);
+                    }
+					// убрать предмет с земли
+                    // удаляем только сам фонарик, пень остаётся
+                    this.el.parentNode && this.el.parentNode.removeChild(this.el);
+				},
+                onKey: function (e) {
+					if (e.key === 'e' || e.key === 'E') { e.preventDefault(); this.tryPickup(); }
+                },
+                remove: function () { window.removeEventListener('keydown', this.onKey); }
+			});
+
+			// Блокировка опасных шорткатов браузера (Ctrl+W/E/...) при управлении
+			AFRAME.registerComponent('keyboard-suppress', {
+				init: function () {
+					this.onKeyDown = (e) => {
+						if (!e.ctrlKey) return;
+						const code = e.code || '';
+						if (code === 'KeyW' || code === 'KeyE' || code === 'KeyR' || code === 'KeyT' || code === 'KeyP' || code === 'KeyN') {
+							if (e.cancelable) e.preventDefault();
+							e.stopPropagation();
+							e.stopImmediatePropagation();
+							return false;
+						}
+					};
+					window.addEventListener('keydown', this.onKeyDown, { capture: true });
+					document.addEventListener('keydown', this.onKeyDown, { capture: true });
+				},
+				remove: function () {
+					window.removeEventListener('keydown', this.onKeyDown, { capture: true });
+					document.removeEventListener('keydown', this.onKeyDown, { capture: true });
+				}
+			});
+
+            // (удалено) window-flash — не используется
+
+            // Птица на дереве: сидит, затем улетает при приближении/подсветке
+            AFRAME.registerComponent('bird-perch', {
+                schema: { triggerRadius: {type: 'number', default: 5} },
+                init: function(){
+                    this.bird = null; this.state = 'perched'; this.vel = new THREE.Vector3(); this.time = 0;
+                    this.el.addEventListener('model-loaded', () => {
+                        const m = this.el.getObject3D('mesh'); if (!m) return;
+                        m.traverse((n)=>{
+                            if (n.isMesh && /bird|crow|raven/i.test(n.name)) { this.bird = n; }
+                        });
+                        if (this.bird) {
+                            this.startPos = this.bird.getWorldPosition(new THREE.Vector3());
+                        }
+                    });
+                    // улёт по событию, когда подсвечены все руны
+                    this.onRunes = () => { if (this.state==='perched') this.startFlee(); };
+                    this.el.addEventListener('runes-completed', this.onRunes);
+                },
+                startFlee: function(){
+                    const cam = document.getElementById('cam'); if (!cam || !this.bird) return;
+                    const bp = this.bird.getWorldPosition(new THREE.Vector3());
+                    const cp = cam.object3D.getWorldPosition(new THREE.Vector3());
+                    const dir = bp.clone().sub(cp).normalize().add(new THREE.Vector3(0,0.8,0));
+                    this.vel.copy(dir.normalize().multiplyScalar(6));
+                    this.state='flee'; this.time=0;
+                },
+                tick: function(t, dt){
+                    if (!this.bird) return; const dts = (dt||16)/1000;
+                    const cam = document.getElementById('cam'); if (!cam) return;
+                    const bp = this.bird.getWorldPosition(new THREE.Vector3());
+                    const cp = cam.object3D.getWorldPosition(new THREE.Vector3());
+                    const dist = bp.distanceTo(cp);
+                    if (this.state==='perched'){
+                        // если близко или фонарём почти в упор
+                        const forward = new THREE.Vector3(0,0,-1).applyQuaternion(cam.object3D.quaternion);
+                        const dirToBird = bp.clone().sub(cp).normalize();
+                        const aimed = forward.dot(dirToBird) > 0.95 && window.FLASHLIGHT_ON;
+                        if (dist < this.data.triggerRadius || aimed){ this.startFlee(); }
+                    } else if (this.state==='flee'){
+                        this.time += dts; this.bird.position.add(this.vel.clone().multiplyScalar(dts));
+                        this.bird.rotateY(0.6*dts); this.bird.rotateZ(0.2*dts);
+                        if (this.time>1) { this.bird.visible=false; this.state='gone'; }
+                    }
+                }
+            });
+
+            // Выравнивание объекта по земле: опускает так, чтобы нижняя точка касалась y=0
+            AFRAME.registerComponent('ground-align', {
+                schema: { offset: {type: 'number', default: 0} },
+                init: function(){
+                    const onLoaded = () => {
+                        const obj = this.el.getObject3D('mesh'); if (!obj) return;
+                        const box = new THREE.Box3().setFromObject(obj);
+                        const minY = box.min.y;
+                        const pos = this.el.object3D.position;
+                        // сдвиг вверх на -minY плюс небольшой оффсет
+                        pos.y += -minY + this.data.offset;
+                    };
+                    if (this.el.getObject3D('mesh')) onLoaded();
+                    this.el.addEventListener('model-loaded', onLoaded);
+                }
+            });
+
+            // Фоновая музыка: автозапуск после первого взаимодействия + глобальная настройка громкости
+            AFRAME.registerComponent('bgm-launch', {
+                init: function(){
+                    this.started = false;
+                    const el = this.el;
+                    const tryStart = () => {
+                        if (this.started) return;
+                        const comp = el.components.sound;
+                        if (comp && comp.playSound) {
+                            try { comp.playSound(); this.started = true; cleanup(); } catch(e) {}
+                        }
+                    };
+                    const cleanup = () => {
+                        window.removeEventListener('click', tryStart, { capture: true });
+                        window.removeEventListener('keydown', tryStart, { capture: true });
+                        this.el.sceneEl && this.el.sceneEl.removeEventListener('enter-vr', tryStart);
+                    };
+                    window.addEventListener('click', tryStart, { capture: true });
+                    window.addEventListener('keydown', tryStart, { capture: true });
+                    this.el.sceneEl && this.el.sceneEl.addEventListener('enter-vr', tryStart);
+                    // Глобальный setter: window.setBgmVolume(0..1)
+                    window.setBgmVolume = (v) => {
+                        const vol = Math.max(0, Math.min(1, Number(v)));
+                        el.setAttribute('sound', 'volume', vol);
+                    };
+                }
+            });
+
+			// Rune glow (из animations/tree-anim.html): подсветка рун в GLB
+			AFRAME.registerComponent('rune-glow', {
+				init: function () {
+					this.time = 0;
+                    this.targets = [];
+                    this.seen = [];
+                    this.seenCount = 0;
+					this.el.addEventListener('model-loaded', () => {
+						const model = this.el.getObject3D('mesh');
+						if (!model) return;
+						const runeNames = ['Object_8002', 'Object_28001', 'Object_46001', 'Object_50001', 'rune', 'Rune', 'symbol', 'Symbol'];
+						model.traverse((node) => {
+							if (node.isMesh && (runeNames.includes(node.name) || /rune|symbol/i.test(node.name) || (node.material && node.material.color && node.material.color.g > (node.material.color.r + node.material.color.b) * 0.8))) {
+								node.material = node.material.clone();
+								node.material.emissive = new THREE.Color(0x00ffff);
+								node.material.emissiveIntensity = 2.0;
+								node.material.roughness = 0.2;
+								node.material.metalness = 0.1;
+                                this.targets.push(node);
+                                this.seen.push(false);
+							}
+						});
+					});
+				},
+				tick: function (time, dt) {
+					if (!this.targets.length) return;
+					this.time += dt / 1000;
+					const t = (Math.sin(this.time * 2.0) + 1) / 2;
+					const color = new THREE.Color(0x00ffff).lerp(new THREE.Color(0xffffff), t);
+					const brightness = 2.0 + Math.sin(this.time * 2.0) * 1.0;
+                    const cam = document.getElementById('cam');
+                    const camPos = cam ? cam.object3D.getWorldPosition(new THREE.Vector3()) : null;
+                    const forward = cam ? new THREE.Vector3(0,0,-1).applyQuaternion(cam.object3D.quaternion) : null;
+                    for (let i = 0; i < this.targets.length; i++) {
+						this.targets[i].material.emissive.copy(color);
+						this.targets[i].material.emissiveIntensity = brightness;
+						this.targets[i].material.needsUpdate = true;
+                        // отметка «подсвечена фонарём»
+                        if (cam && window.FLASHLIGHT_ON) {
+                            const wp = this.targets[i].getWorldPosition(new THREE.Vector3());
+                            const dir = wp.clone().sub(camPos).normalize();
+                            const aimed = forward.dot(dir) > 0.985; // узкий конус
+                            const dist = wp.distanceTo(camPos);
+                            if (aimed && dist < 10 && !this.seen[i]) {
+                                this.seen[i] = true;
+                                this.seenCount++;
+                                if (this.seenCount >= 4) {
+                                    this.el.emit('runes-completed');
+                                }
+                            }
+                        }
+					}
+				}
+			});
+
+			// Приседание по Ctrl: плавно меняет высоту и скорость перемещения
+			AFRAME.registerComponent('crouch', {
+				schema: { stand: {type: 'number', default: 1.6}, crouch: {type: 'number', default: 0.6}, speed: {type: 'number', default: 10}, accelStand: {type: 'number', default: 30}, accelCrouch: {type: 'number', default: 15} },
+				init: function () {
+					this.targetY = this.data.stand;
+					this.cam = document.getElementById('cam');
+					this.onKeyDown = (e) => {
+						if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+							this.targetY = this.data.crouch;
+							if (this.cam) this.cam.setAttribute('wasd-controls', `acceleration: ${this.data.accelCrouch}`);
+						}
+					};
+					this.onKeyUp = (e) => {
+						if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+							this.targetY = this.data.stand;
+							if (this.cam) this.cam.setAttribute('wasd-controls', `acceleration: ${this.data.accelStand}`);
+						}
+					};
+					window.addEventListener('keydown', this.onKeyDown);
+					window.addEventListener('keyup', this.onKeyUp);
+				},
+				tick: function (time, dt) {
+					const pos = this.el.getAttribute('position');
+					const k = Math.min(1, (dt / 1000) * this.data.speed);
+					pos.y = pos.y + (this.targetY - pos.y) * k;
+					this.el.setAttribute('position', pos);
+				},
+				remove: function () {
+					window.removeEventListener('keydown', this.onKeyDown);
+					window.removeEventListener('keyup', this.onKeyUp);
+				}
+			});
+
+		})();
+	</script>
+</body>
+</html>
+
+
